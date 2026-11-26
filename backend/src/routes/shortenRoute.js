@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl } from "../utils/urlValidator.js";
+import { readUrls, writeUrls } from "../utils/fileStore.js";
+import { write } from "fs";
+
 const router = Router();
 
-export const urls = new Map();
+
 
 router.get("/mylist", (req, res) => {
   const list = [...urls.keys()];
@@ -12,41 +15,60 @@ router.get("/mylist", (req, res) => {
     .json({ success: true, result: list, message: "Success" });
 });
 
-router.get(`/url/`, (req, res) => {});
+router.get(`/url/:code`, async (req, res) => {
+  const {code} = req.params
 
-router.post("/url", (req, res) => {
-  const { label, url } = req.body;
+  const currentUrls = await readUrls()
 
-  if (!label || label.trim().length < 1) {
-    return res
-      .status(400)
-      .json({ success: false, message: "label was required" });
+  const urlEntry = currentUrls.find((item)=> item.code == code)
+  
+
+  if(!urlEntry){
+    return res.status(404).json({success: false, message: "code doesnt exist"})
   }
+
+  urlEntry.visits = (urlEntry.visits || 0) + 1
+
+  await writeUrls(currentUrls)
+
+  return res.redirect(302, urlEntry.originalUrl)
+
+})
+
+router.post("/url", async (req, res) => {
+  const { url } = req.body;
 
   if (!url || url.trim().length < 1) {
     return res.status(400).json({ success: false, message: "url is required" });
   }
 
-  if(!isValidUrl(url)){
-    return res.status(400).json({success: false, message: 
-      "Invalid Url"
-    })
+  if (!isValidUrl(url)) {
+    return res.status(400).json({ success: false, message: "Invalid Url" });
   }
 
-  let code = generateCode();
+  const currentUrls = await readUrls();
 
-  while (urls.has(code)) {
+  let code = generateCode();
+  while (currentUrls.some((item) => item.code === code)) {
     code = generateCode();
   }
 
-  urls.set(label, {code, url})
+  const newUrl = {
+    code,
+    originalUrl: url,
+    visits: 0,
+    created_at: new Date().toISOString(),
+  };
+  currentUrls.push(newUrl);
+
+
+  await writeUrls(currentUrls);
 
   return res.status(201).json({
     success: true,
     result: {
-      label,
       shortCode: code,
-      shortUrl: `${process.env.BASE_URL || "http://localhost:3000"}/${code}`,
+      shortUrl: `${"http://localhost:3000/api/shorten/url"}/${code}`,
     },
     message: "create a new url",
   });
