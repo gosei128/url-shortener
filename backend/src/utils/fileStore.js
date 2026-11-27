@@ -11,7 +11,6 @@ try{
     return JSON.parse(data)
 
 }catch(err){
-
     if(err.code == 'ENOENT')return []
     throw err
 }
