@@ -1,141 +1,149 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
-import { readUrls, writeUrls } from "../utils/fileStore.js";
+import Url from "../model/urlModel.js";
 
 const router = Router();
 
 router.get("/mylist", async (req, res) => {
-  const currentUrls = await readUrls();
+  try {
+    const currentUrls = await Url.find({});
 
-  return res.status(200).json({
-    success: true,
-    results: currentUrls,
-    message: currentUrls.length === 0 ? "No urls" : "Full list",
-  });
+    return res.status(200).json({
+      success: true,
+      results: currentUrls,
+      message: currentUrls.length === 0 ? "No urls" : "Full list",
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
 });
 
 router.get("/url/:code", async (req, res) => {
-  const { code } = req.params;
+  try {
+    const { code } = req.params;
 
-  const currentUrls = await readUrls();
+    const urlEntry = await Url.findOne({
+      $or: [{ code }, { alias: code }],
+    });
 
-  const urlEntry = currentUrls.find(
-    (item) => item.code === code || item.alias === code
-  );
+    if (!urlEntry) {
+      return res.status(404).json({ success: false, message: "code doesnt exist" });
+    }
 
-  if (!urlEntry) {
-    return res.status(404).json({ success: false, message: "code doesnt exist" });
+    urlEntry.visits += 1;
+    await urlEntry.save();
+
+    return res.redirect(302, urlEntry.originalUrl);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
-
-  urlEntry.visits = (urlEntry.visits || 0) + 1;
-
-  await writeUrls(currentUrls);
-
-  return res.redirect(302, urlEntry.originalUrl);
 });
 
 router.get("/stats/:code", async (req, res) => {
-  const { code } = req.params;
+  try {
+    const { code } = req.params;
 
-  const currentUrls = await readUrls();
+    const metadata = await Url.findOne({
+      $or: [{ code }, { alias: code }],
+    });
 
-  const metadata = currentUrls.find(
-    (item) => item.code === code || item.alias === code
-  );
+    if (!metadata) {
+      return res.status(404).json({ success: false, message: "Code not found" });
+    }
 
-  if (!metadata) {
-    return res.status(404).json({ success: false, message: "Code not found" });
+    return res.status(200).json({ success: true, result: metadata });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
-
-  return res.status(200).json({ success: true, result: metadata });
 });
 
 router.post("/url", async (req, res) => {
-  const { alias, url } = req.body;
+  try {
+    const { alias, url } = req.body;
 
-  if (!url || typeof url !== "string" || url.trim().length < 1) {
-    return res.status(400).json({ success: false, message: "url is required" });
-  }
+    if (!url || typeof url !== "string" || url.trim().length < 1) {
+      return res.status(400).json({ success: false, message: "url is required" });
+    }
 
-  if (!isValidUrl(url)) {
-    return res.status(400).json({ success: false, message: "Invalid Url" });
-  }
+    if (!isValidUrl(url)) {
+      return res.status(400).json({ success: false, message: "Invalid Url" });
+    }
 
-  const currentUrls = await readUrls();
+    // 1. Validate custom alias if provided
+    let cleanAlias = null;
+    if (alias !== undefined && alias !== null && String(alias).trim().length > 0) {
+      cleanAlias = String(alias).trim();
 
-  // Validate custom alias if provided
-  let cleanAlias = null;
-  if (alias !== undefined && alias !== null && String(alias).trim().length > 0) {
-    cleanAlias = String(alias).trim();
+      if (!isValidAlias(cleanAlias)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Invalid alias. Must be 3-30 characters and contain only letters and numbers (no special characters).",
+        });
+      }
 
-    if (!isValidAlias(cleanAlias)) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Invalid alias. Must be 3-30 characters and contain only letters and numbers (no special characters).",
+      const aliasExists = await Url.exists({
+        $or: [{ alias: cleanAlias }, { code: cleanAlias }],
       });
+
+      if (aliasExists) {
+        return res.status(400).json({ success: false, message: "Alias already exists" });
+      }
     }
 
-    const isTaken = currentUrls.some(
-      (item) => item.alias === cleanAlias || item.code === cleanAlias
-    );
-
-    if (isTaken) {
-      return res.status(400).json({ success: false, message: "Alias already exists" });
+    // 2. Generate unique code
+    let code = generateCode();
+    while (await Url.exists({ $or: [{ code }, { alias: code }] })) {
+      code = generateCode();
     }
+
+    // 3. Create new entry in MongoDB
+    const newUrl = await Url.create({
+      ...(cleanAlias ? { alias: cleanAlias } : {}),
+      code,
+      originalUrl: url,
+      visits: 0,
+    });
+
+    const identifier = cleanAlias || code;
+
+    return res.status(201).json({
+      success: true,
+      result: {
+        newUrl,
+        shortUrl: `http://localhost:3000/api/shorten/url/${identifier}`,
+      },
+      message: "create a new url",
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(400).json({ success: false, message: "Alias or code already exists" });
+    }
+    return res.status(500).json({ success: false, message: error.message });
   }
-
-  // Generate unique code that doesn't collide with any existing code or alias
-  let code = generateCode();
-  while (currentUrls.some((item) => item.code === code || item.alias === code)) {
-    code = generateCode();
-  }
-
-  const newUrl = {
-    alias: cleanAlias,
-    code,
-    originalUrl: url,
-    visits: 0,
-    created_at: new Date().toISOString(),
-  };
-  currentUrls.push(newUrl);
-
-  await writeUrls(currentUrls);
-
-  const identifier = cleanAlias || code;
-
-  return res.status(201).json({
-    success: true,
-    result: {
-      alias: cleanAlias,
-      shortCode: code,
-      shortUrl: `http://localhost:3000/api/shorten/url/${identifier}`,
-    },
-    message: "create a new url",
-  });
 });
 
 router.delete("/url/:code", async (req, res) => {
-  const { code } = req.params;
+  try {
+    const { code } = req.params;
 
-  const currentUrls = await readUrls();
+    const deleteUrl = await Url.findOneAndDelete({
+      $or: [{ code }, { alias: code }],
+    });
 
-  const filteredUrl = currentUrls.filter(
-    (item) => item.code !== code && item.alias !== code
-  );
+    if (!deleteUrl) {
+      return res.status(404).json({ success: false, message: "url not exist" });
+    }
 
-  if (filteredUrl.length === currentUrls.length) {
-    return res.status(404).json({ success: false, message: "url not exist" });
+    return res.status(200).json({
+      success: true,
+      result: deleteUrl,
+      message: "Deleted successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
-
-  await writeUrls(filteredUrl);
-
-  return res.status(200).json({
-    success: true,
-    result: filteredUrl,
-    message: "Deleted successfully",
-  });
 });
 
 export default router;
