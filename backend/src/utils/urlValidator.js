@@ -10,13 +10,14 @@ export function isValidUrl(url) {
 /**
  * Validates custom alias:
  * - 3 to 30 characters
- * - Only alphanumeric, hyphen, and underscore (a-z, A-Z, 0-9, -, _)
+ * - Strictly alphanumeric only (letters and numbers, NO special characters)
  * - Not a reserved keyword
  */
 export function isValidAlias(alias) {
   if (typeof alias !== "string") return false;
 
-  const aliasRegex = /^[a-zA-Z0-9_-]{3,30}$/;
+  // Strictly letters and digits: no spaces, hyphens, underscores, or symbols
+  const aliasRegex = /^[a-zA-Z0-9]{3,30}$/;
   if (!aliasRegex.test(alias)) {
     return false;
   }

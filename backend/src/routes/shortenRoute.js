@@ -73,7 +73,7 @@ router.post("/url", async (req, res) => {
       return res.status(400).json({
         success: false,
         message:
-          "Invalid alias. Must be 3-30 characters and only contain letters, numbers, hyphens (-), and underscores (_)",
+          "Invalid alias. Must be 3-30 characters and contain only letters and numbers (no special characters).",
       });
     }
 
