@@ -9,7 +9,7 @@ const userModel = new mongoose.Schema({
     },
     password:{
         required: true,
-        type:true,
+        type:String,
         minlength: [8, "Password must be 8 characters long"]
     }
 })
@@ -18,7 +18,7 @@ const userModel = new mongoose.Schema({
 //static model
 
 userModel.statics.signup = async function (email, password){
-    if(!email && !password){
+    if(!email || !password){
         throw Error("email and password are required")
     }
 
@@ -36,7 +36,7 @@ userModel.statics.signup = async function (email, password){
 }
 
 userModel.statics.login = async function (email, password) {
-    if(!email && !password){
+    if(!email || !password){
         throw Error("Email and password are required")
     }
 
