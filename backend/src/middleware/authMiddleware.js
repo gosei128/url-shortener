@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken";
-import User from "../model/userModel";
+import User from "../model/userModel.js";
 
 export const checkUser = async (req, res, next) => {
-  const token = req.cookies.jwt;
+  const token = req.cookies?.jwt;
 
   if (!token) {
     req.user = null;
-    next();
+    return next();
   }
 
   try {
@@ -23,17 +23,27 @@ export const checkUser = async (req, res, next) => {
 
 
 export const requiredAuth = async (req, res, next) => {
-    const token = req.cookies.jwt
+    const token =
+        req.cookies?.jwt ||
+        (req.headers.authorization?.startsWith("Bearer ")
+            ? req.headers.authorization.split(" ")[1]
+            : null);
 
-    if(token){
-        jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-            if(err){
-                return res.status(400).json({success: false, message: err.message})
-            }else{
-                next()
-            }
-        })
-    }else{
-        return res.status(400).json({success:false, message: "Invalid token"})
+    if (!token) {
+        return res.status(401).json({ success: false, message: "Not logged in" });
+    }
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const user = await User.findById(decoded._id).select("-password");
+
+        if (!user) {
+            return res.status(401).json({ success: false, message: "User not found" });
+        }
+
+        req.user = user;
+        return next();
+    } catch (error) {
+        return res.status(401).json({ success: false, message: "Invalid or expired token" });
     }
 }

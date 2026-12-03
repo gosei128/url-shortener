@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
+import {checkUser, requiredAuth} from "../middleware/authMiddleware.js"
 import Url from "../model/urlModel.js";
 
 const router = Router();
 
-router.get("/mylist", async (req, res) => {
+router.get("/mylist", requiredAuth, async (req, res) => {
   try {
-    const currentUrls = await Url.find({});
+    const currentUrls = await Url.find({ userId: req.user._id });
 
     return res.status(200).json({
       success: true,
@@ -58,7 +59,7 @@ router.get("/stats/:code", async (req, res) => {
   }
 });
 
-router.post("/url", async (req, res) => {
+router.post("/url", requiredAuth , async (req, res) => {
   try {
     const { alias, url } = req.body;
 
@@ -100,6 +101,7 @@ router.post("/url", async (req, res) => {
 
     // 3. Create new entry in MongoDB
     const newUrl = await Url.create({
+      userId: req.user?._id ?? null,
       ...(cleanAlias ? { alias: cleanAlias } : {}),
       code,
       originalUrl: url,
