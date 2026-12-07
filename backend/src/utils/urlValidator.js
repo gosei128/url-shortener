@@ -17,7 +17,7 @@ export function isValidAlias(alias) {
   if (typeof alias !== "string") return false;
 
   // Strictly letters and digits: no spaces, hyphens, underscores, or symbols
-  const aliasRegex = /^[a-zA-Z0-9]{3,30}$/;
+  const aliasRegex = /^[a-zA-Z0-9 ]{3,30}$/;
   if (!aliasRegex.test(alias)) {
     return false;
   }

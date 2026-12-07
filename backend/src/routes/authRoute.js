@@ -1,6 +1,7 @@
 import { Router } from "express";
 import User from "../model/userModel.js";
 import jwt from "jsonwebtoken"
+import { authLimiter } from "../middleware/apiLimiter.js";
 const router = Router()
 
 
@@ -66,7 +67,7 @@ router.post('/signup', async (req, res)=>{
     }
 })
 
-router.post("/login", async (req, res)=>{
+router.post("/login", authLimiter, async (req, res)=>{
     const {email, password} = req.body
     try{
         if (!email || !password){

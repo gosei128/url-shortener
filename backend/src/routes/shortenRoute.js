@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
-import {checkUser, requiredAuth} from "../middleware/authMiddleware.js"
+import { checkUser, requiredAuth} from "../middleware/authMiddleware.js"
 import Url from "../model/urlModel.js";
+import { urlLimiter } from "../middleware/apiLimiter.js";
 
 const router = Router();
 
@@ -20,7 +21,7 @@ router.get("/mylist", requiredAuth, async (req, res) => {
   }
 });
 
-router.get("/url/:code", async (req, res) => {
+router.get("/url/:code", requiredAuth, async (req, res) => {
   try {
     const { code } = req.params;
 
@@ -59,7 +60,7 @@ router.get("/stats/:code", async (req, res) => {
   }
 });
 
-router.post("/url", requiredAuth , async (req, res) => {
+router.post("/url", requiredAuth, urlLimiter, async (req, res) => {
   try {
     const { alias, url } = req.body;
 
@@ -126,7 +127,7 @@ router.post("/url", requiredAuth , async (req, res) => {
   }
 });
 
-router.delete("/url/:code", async (req, res) => {
+router.delete("/url/:code", requiredAuth, async (req, res) => {
   try {
     const { code } = req.params;
 
