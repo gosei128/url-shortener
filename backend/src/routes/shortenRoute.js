@@ -3,7 +3,7 @@ import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
 import { checkUser, requiredAuth} from "../middleware/authMiddleware.js"
 import Url from "../model/urlModel.js";
-import { urlLimiter } from "../middleware/apiLimiter.js";
+import { slidingLimiter, urlLimiter } from "../middleware/apiLimiter.js";
 
 const router = Router();
 
@@ -60,7 +60,7 @@ router.get("/stats/:code", async (req, res) => {
   }
 });
 
-router.post("/url", requiredAuth, urlLimiter, async (req, res) => {
+router.post("/url", requiredAuth, slidingLimiter, async (req, res) => {
   try {
     const { alias, url } = req.body;
 

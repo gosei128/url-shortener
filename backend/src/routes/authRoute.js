@@ -1,7 +1,7 @@
 import { Router } from "express";
 import User from "../model/userModel.js";
 import jwt from "jsonwebtoken"
-import { authLimiter } from "../middleware/apiLimiter.js";
+import { authLimiter, slidingLimiter } from "../middleware/apiLimiter.js";
 const router = Router()
 
 
@@ -39,7 +39,7 @@ router.post("/logout", (req, res)=>{
     return res.status(201).json({success: true, message: "logout successfully"})
 })
 
-router.post('/signup', async (req, res)=>{
+router.post('/signup', slidingLimiter, async (req, res)=>{
     const {email, password} = req.body
 
     if(!email ||!password){
@@ -67,7 +67,7 @@ router.post('/signup', async (req, res)=>{
     }
 })
 
-router.post("/login", authLimiter, async (req, res)=>{
+router.post("/login", slidingLimiter, async (req, res)=>{
     const {email, password} = req.body
     try{
         if (!email || !password){
