@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
 import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
-import { checkUser, requiredAuth} from "../middleware/authMiddleware.js"
+import { checkUser, requiredAuth } from "../middleware/authMiddleware.js";
 import Url from "../model/urlModel.js";
 import { slidingLimiter, urlLimiter } from "../middleware/apiLimiter.js";
 
@@ -30,7 +30,9 @@ router.get("/url/:code", requiredAuth, async (req, res) => {
     });
 
     if (!urlEntry) {
-      return res.status(404).json({ success: false, message: "code doesnt exist" });
+      return res
+        .status(404)
+        .json({ success: false, message: "code doesnt exist" });
     }
 
     urlEntry.visits += 1;
@@ -51,7 +53,9 @@ router.get("/stats/:code", async (req, res) => {
     });
 
     if (!metadata) {
-      return res.status(404).json({ success: false, message: "Code not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Code not found" });
     }
 
     return res.status(200).json({ success: true, result: metadata });
@@ -60,12 +64,14 @@ router.get("/stats/:code", async (req, res) => {
   }
 });
 
-router.post("/url", requiredAuth, slidingLimiter, async (req, res) => {
+router.post("/url", slidingLimiter, async (req, res) => {
   try {
     const { alias, url } = req.body;
 
     if (!url || typeof url !== "string" || url.trim().length < 1) {
-      return res.status(400).json({ success: false, message: "url is required" });
+      return res
+        .status(400)
+        .json({ success: false, message: "url is required" });
     }
 
     if (!isValidUrl(url)) {
@@ -74,7 +80,11 @@ router.post("/url", requiredAuth, slidingLimiter, async (req, res) => {
 
     // 1. Validate custom alias if provided
     let cleanAlias = null;
-    if (alias !== undefined && alias !== null && String(alias).trim().length > 0) {
+    if (
+      alias !== undefined &&
+      alias !== null &&
+      String(alias).trim().length > 0
+    ) {
       cleanAlias = String(alias).trim();
 
       if (!isValidAlias(cleanAlias)) {
@@ -90,7 +100,9 @@ router.post("/url", requiredAuth, slidingLimiter, async (req, res) => {
       });
 
       if (aliasExists) {
-        return res.status(400).json({ success: false, message: "Alias already exists" });
+        return res
+          .status(400)
+          .json({ success: false, message: "Alias already exists" });
       }
     }
 
@@ -121,7 +133,9 @@ router.post("/url", requiredAuth, slidingLimiter, async (req, res) => {
     });
   } catch (error) {
     if (error.code === 11000) {
-      return res.status(400).json({ success: false, message: "Alias or code already exists" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Alias or code already exists" });
     }
     return res.status(500).json({ success: false, message: error.message });
   }
