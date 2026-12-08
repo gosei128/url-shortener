@@ -15,4 +15,14 @@ describe("URL Shortener API", () => {
       "http://localhost:3000/api/shorten/url/ReneTv",
     );
   });
+
+  it("should reject if the url is empty", async () => {
+    const res = await request(app).post("/api/shorten/url").send({
+      alias: "Another one",
+      url: "",
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
 });
