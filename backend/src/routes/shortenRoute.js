@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { generateCode } from "../utils/codeGenerator.js";
-import { isValidUrl, isValidAlias } from "../utils/urlValidator.js";
+import { validateUrl } from "../utils/urlValidator.js";
+import { validateAlias } from "../utils/aliasValidator.js";
 import { checkUser, requiredAuth } from "../middleware/authMiddleware.js";
 import Url from "../model/urlModel.js";
 import { slidingLimiter, urlLimiter } from "../middleware/apiLimiter.js";
@@ -66,16 +67,13 @@ router.get("/stats/:code", async (req, res) => {
 
 router.post("/url", slidingLimiter, async (req, res) => {
   try {
-    const { alias, url } = req.body;
+    const { alias, url } = req.body ?? {};
 
-    if (!url || typeof url !== "string" || url.trim().length < 1) {
+    const urlCheck = validateUrl(url);
+    if (!urlCheck.valid) {
       return res
         .status(400)
-        .json({ success: false, message: "url is required" });
-    }
-
-    if (!isValidUrl(url)) {
-      return res.status(400).json({ success: false, message: "Invalid Url" });
+        .json({ success: false, message: urlCheck.message });
     }
 
     // 1. Validate custom alias if provided
@@ -85,13 +83,21 @@ router.post("/url", slidingLimiter, async (req, res) => {
       alias !== null &&
       String(alias).trim().length > 0
     ) {
-      cleanAlias = String(alias).trim();
-
-      if (!isValidAlias(cleanAlias)) {
+      if (typeof alias !== "string") {
         return res.status(400).json({
           success: false,
           message:
             "Invalid alias. Must be 3-30 characters and contain only letters and numbers (no special characters).",
+        });
+      }
+
+      cleanAlias = alias.trim();
+
+      const aliasCheck = validateAlias(cleanAlias);
+      if (!aliasCheck.valid) {
+        return res.status(400).json({
+          success: false,
+          message: aliasCheck.message,
         });
       }
 
@@ -117,7 +123,7 @@ router.post("/url", slidingLimiter, async (req, res) => {
       userId: req.user?._id ?? null,
       ...(cleanAlias ? { alias: cleanAlias } : {}),
       code,
-      originalUrl: url,
+      originalUrl: url.trim(),
       visits: 0,
     });
 
