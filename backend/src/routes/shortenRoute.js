@@ -22,7 +22,7 @@ router.get("/mylist", requiredAuth, async (req, res) => {
   }
 });
 
-router.get("/url/:code", requiredAuth, async (req, res) => {
+router.get("/url/:code", async (req, res) => {
   try {
     const { code } = req.params;
 
@@ -65,7 +65,7 @@ router.get("/stats/:code", async (req, res) => {
   }
 });
 
-router.post("/url", slidingLimiter, async (req, res) => {
+router.post("/url", slidingLimiter, requiredAuth, async (req, res) => {
   try {
     const { alias, url } = req.body ?? {};
 
@@ -151,8 +151,10 @@ router.delete("/url/:code", requiredAuth, async (req, res) => {
   try {
     const { code } = req.params;
 
+
     const deleteUrl = await Url.findOneAndDelete({
       $or: [{ code }, { alias: code }],
+      userId: req.user?._id
     });
 
     if (!deleteUrl) {

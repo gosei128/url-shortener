@@ -39,7 +39,7 @@ router.post("/logout", (req, res)=>{
     return res.status(201).json({success: true, message: "logout successfully"})
 })
 
-router.post('/signup', slidingLimiter, async (req, res)=>{
+router.post('/signup', authLimiter, async (req, res)=>{
     const {email, password} = req.body
 
     if(!email ||!password){
@@ -67,7 +67,7 @@ router.post('/signup', slidingLimiter, async (req, res)=>{
     }
 })
 
-router.post("/login", slidingLimiter, async (req, res)=>{
+router.post("/login", authLimiter, async (req, res)=>{
     const {email, password} = req.body
     try{
         if (!email || !password){

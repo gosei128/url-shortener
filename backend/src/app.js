@@ -4,7 +4,7 @@ import helmet from "helmet";
 import cors from "cors";
 import routes from "./routes/index.js";
 import cookieParser from "cookie-parser";
-
+import { checkUser } from "./middleware/authMiddleware.js";
 const app = express();
 
 const corsOrigin = process.env.CORS_ORIGIN
@@ -20,6 +20,7 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+app.use(checkUser);
 app.use("/api", routes);
 
 export default app;
